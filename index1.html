@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>macOS Clone OS - Full Working (Real Control Center)</title>
+
+  <style>
+    :root{
+      --glass: rgba(255,255,255,.14);
+      --blur: 18px;
+      --text: #ffffff;
+      --shadow: 0 14px 40px rgba(0,0,0,.25);
+      --accent: #0a84ff;
+      --lockBlur: 26px;
+      --ease: cubic-bezier(.2,.9,.2,1);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial}
+    body{overflow:hidden;background:#000}
+
+    #wallpaper{
+      position:fixed; inset:0;
+      background:
+        radial-gradient(1200px 600px at 30% 20%, rgba(255,0,100,.35), transparent 60%),
+        radial-gradient(900px 700px at 70% 30%, rgba(0,180,255,.45), transparent 60%),
+        radial-gradient(900px 700px at 60% 80%, rgba(120,255,150,.25), transparent 65%),
+        linear-gradient(120deg, #05101a, #0b0525);
+      transform: scale(1.1);
+      filter: saturate(1.15) contrast(1.1);
+    }
+
+    #desktop{position:fixed; inset:0;color:var(--text)}
+
+    /* LOCK SCREEN */
+    #lockScreen{
+      position:fixed; inset:0;
+      z-index:999999;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      background: rgba(0,0,0,.35);
+      backdrop-filter: blur(var(--lockBlur));
+    }
+    #lockCard{
+      width:min(520px, 92vw);
+      border-radius:28px;
+      padding:22px;
+      background: rgba(255,255,255,.10);
+      border:1px solid rgba(255,255,255,.16);
+      box-shadow: 0 30px 80px rgba(0,0,0,.45);
+      text-align:center;
+    }
+    #lockTime{font-size:54px;font-weight:800}
+    #lockDate{font-size:14px;opacity:.85}
+    #avatar{
+      width:88px;height:88px;border-radius:28px;
+      margin:18px auto 10px;
+      background: rgba(255,255,255,.18);
+      display:grid;place-items:center;
+      font-size:30px;font-weight:900;
+    }
+    #lockName{font-weight:700;font-size:16px}
+    #lockHint{font-size:12px;opacity:.75;margin-top:4px}
+    #pass{
+      width:min(280px, 85vw);
+      margin-top:16px;
+      padding:14px 16px;
+      border-radius:18px;
+      border:1px solid rgba(255,255,255,.18);
+      background: rgba(0,0,0,.28);
+      color:#fff;
+      outline:none;
+      font-size:16px;
+      text-align:center;
+      letter-spacing:4px;
+    }
+    #lockMsg{margin-top:10px;font-size:12px;opacity:.85;min-height:16px}
+    .shake{animation:shake .26s linear}
+    @keyframes shake{
+      0%{transform:translateX(0)}
+      20%{transform:translateX(-10px)}
+      40%{transform:translateX(10px)}
+      60%{transform:translateX(-8px)}
+      80%{transform:translateX(8px)}
+      100%{transform:translateX(0)}
+    }
+
+    /* MENUBAR */
+    #menubar{
+      position:absolute; top:0; left:0; right:0;
+      height:28px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      padding:0 10px;
+      background: rgba(20,20,22,.25);
+      backdrop-filter: blur(var(--blur));
+      border-bottom: 1px solid rgba(255,255,255,.10);
+      font-size:13px;
+      z-index:9999;
+    }
+    .menu-left,.menu-right{display:flex;gap:12px;align-items:center}
+    .apple{font-weight:900;font-size:15px;cursor:pointer}
+    .menubtn{
+      padding:4px 8px;border-radius:8px;cursor:pointer;user-select:none;
+      transition:.15s var(--ease);
+    }
+    .menubtn:hover{background: rgba(255,255,255,.10); transform: translateY(-1px);}
+    #clock{opacity:.95; min-width:160px; text-align:right}
+
+    /* SPOTLIGHT */
+    #spotlight{
+      position:absolute;
+      top:-340px;
+      left:50%;
+      transform:translateX(-50%) scale(.985);
+      width:min(860px, 92vw);
+      border-radius:18px;
+      background: rgba(25,25,28,.40);
+      backdrop-filter: blur(24px);
+      box-shadow: var(--shadow);
+      border:1px solid rgba(255,255,255,.12);
+      padding:14px;
+      z-index:9998;
+      transition: .38s var(--ease);
+      opacity:0;
+    }
+    #spotlight.show{
+      top:52px;
+      opacity:1;
+      transform:translateX(-50%) scale(1);
+    }
+    #spotlight input{
+      width:100%;
+      padding:14px 16px;
+      border-radius:14px;
+      background: rgba(255,255,255,.08);
+      border:1px solid rgba(255,255,255,.10);
+      outline:none;
+      color:#fff;
+      font-size:16px;
+    }
+    #spotlightResults{
+      margin-top:12px;
+      display:grid;
+      grid-template-columns: repeat(2, minmax(0,1fr));
+      gap:10px;
+      max-height:320px;
+      overflow:auto;
+      padding-right:4px;
+    }
+    .sItem{
+      display:flex;gap:10px;align-items:center;
+      padding:10px;border-radius:14px;
+      cursor:pointer;
+      background: rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.08);
+      transition:.18s var(--ease);
+    }
+    .sItem:hover{background: rgba(255,255,255,.10);transform:translateY(-2px)}
+    .sIcon{width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.10);display:grid;place-items:center;overflow:hidden}
+    .sIcon svg{width:26px;height:26px}
+
+    /* ✅ REAL CONTROL CENTER */
+    #controlCenter{
+      position:absolute; top:36px; right:12px;
+      width:380px;
+      border-radius:24px;
+      background: rgba(35,35,40,.45);
+      border:1px solid rgba(255,255,255,.12);
+      backdrop-filter: blur(26px);
+      box-shadow: 0 20px 60px rgba(0,0,0,.35);
+      padding:14px;
+      z-index:9999;
+      display:none;
+      transform-origin: top right;
+    }
+    #controlCenter.show{
+      display:block;
+      animation: ccPop .18s var(--ease);
+    }
+    @keyframes ccPop{
+      from{transform:scale(.92) translateY(-6px);opacity:0}
+      to{transform:scale(1) translateY(0);opacity:1}
+    }
+
+    .ccTop{
+      display:flex;
+      gap:10px;
+      align-items:stretch;
+      margin-bottom:12px;
+    }
+    .ccProfile{
+      flex:1;
+      display:flex;
+      gap:10px;
+      align-items:center;
+      padding:12px;
+      border-radius:20px;
+      background: rgba(255,255,255,.07);
+      border:1px solid rgba(255,255,255,.10);
+    }
+    .ccAvatar{
+      width:42px;height:42px;border-radius:14px;
+      display:grid;place-items:center;
+      background: rgba(255,255,255,.12);
+      font-weight:900;
+    }
+    .ccInfo{display:flex;flex-direction:column;gap:2px}
+    .ccInfo b{font-size:13px}
+    .ccInfo span{font-size:12px;opacity:.75}
+
+    .ccBattery{
+      width:130px;
+      padding:12px;
+      border-radius:20px;
+      background: rgba(255,255,255,.07);
+      border:1px solid rgba(255,255,255,.10);
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+    }
+    .ccBattery b{font-size:13px}
+    .ccBatBar{
+      display:inline-block;
+      width:56px;height:10px;border-radius:99px;
+      background: rgba(255,255,255,.14);
+      border:1px solid rgba(255,255,255,.12);
+      overflow:hidden;
+      vertical-align:middle;
+    }
+    .ccBatFill{
+      display:block;height:100%;
+      width:82%;
+      border-radius:99px;
+      background: rgba(90,255,160,.9);
+    }
+    .ccBattery span{
+      font-size:12px;
+      opacity:.8;
+      display:flex;
+      gap:8px;
+      align-items:center;
+      justify-content:space-between
+    }
+
+    .ccGrid2{
+      display:grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap:12px;
+    }
+
+    .ccCard{
+      border-radius:22px;
+      background: rgba(255,255,255,.07);
+      border:1px solid rgba(255,255,255,.10);
+      padding:12px;
+    }
+
+    .ccRow{
+      display:flex;align-items:center;gap:10px;
+      padding:10px;
+      border-radius:18px;
+      background: rgba(0,0,0,.18);
+      border:1px solid rgba(255,255,255,.08);
+      margin-bottom:10px;
+    }
+    .ccRow:last-child{margin-bottom:0}
+    .ccIcon{
+      width:34px;height:34px;border-radius:12px;
+      background: rgba(255,255,255,.10);
+      display:grid;place-items:center;
+      font-size:16px;
+    }
+    .ccTxt{flex:1;display:flex;flex-direction:column;gap:2px}
+    .ccTxt b{font-size:13px}
+    .ccTxt span{font-size:12px;opacity:.7}
+
+    .ccPill{
+      padding:8px 10px;
+      border-radius:14px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.10);
+      color:#fff;
+      cursor:pointer;
+      font-weight:700;
+      font-size:12px;
+    }
+    .ccPill:hover{background: rgba(255,255,255,.14)}
+
+    .ccNowTop{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+    .ccNowTop b{font-size:13px}
+    .ccNowTop span{font-size:12px;opacity:.7}
+
+    .ccMediaBtns{display:flex;gap:10px;justify-content:center;margin:10px 0}
+    .ccMedia{
+      width:44px;height:44px;border-radius:16px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.10);
+      color:#fff;
+      cursor:pointer;
+      font-size:16px;
+    }
+    .ccMedia:hover{background: rgba(255,255,255,.14)}
+
+    .ccMiniRow{
+      display:flex;justify-content:space-between;align-items:center;
+      padding:10px;border-radius:18px;
+      background: rgba(0,0,0,.18);
+      border:1px solid rgba(255,255,255,.08);
+    }
+    .ccMini{font-size:12px;opacity:.8}
+
+    /* Toggle Switch */
+    .ccSwitch{
+      position:relative;
+      width:46px;height:26px;
+      display:inline-block;
+    }
+    .ccSwitch input{display:none}
+    .ccSlider{
+      position:absolute;inset:0;
+      border-radius:999px;
+      background: rgba(255,255,255,.18);
+      border:1px solid rgba(255,255,255,.12);
+      transition:.18s var(--ease);
+    }
+    .ccSlider::after{
+      content:"";
+      position:absolute;
+      top:3px;left:3px;
+      width:20px;height:20px;
+      border-radius:999px;
+      background: rgba(255,255,255,.95);
+      transition:.18s var(--ease);
+      box-shadow: 0 8px 18px rgba(0,0,0,.25);
+    }
+    .ccSwitch input:checked + .ccSlider{
+      background: rgba(10,132,255,.55);
+    }
+    .ccSwitch input:checked + .ccSlider::after{
+      transform: translateX(20px);
+    }
+    .ccSwitch.small{transform:scale(.92)}
+
+    .ccSliders{margin-top:12px;display:grid;gap:10px}
+    .ccSlide{
+      padding:12px;
+      border-radius:22px;
+      background: rgba(255,255,255,.07);
+      border:1px solid rgba(255,255,255,.10);
+    }
+    .ccSlideTop{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      font-size:12px;
+      opacity:.9;
+      margin-bottom:8px
+    }
+    .ccSlide input{width:100%}
+
+    /* LAUNCHPAD */
+    #launchpad{
+      position:absolute; inset:0;
+      background: rgba(10,10,14,.35);
+      backdrop-filter: blur(24px);
+      display:none;
+      z-index:8000;
+      opacity:0;
+      transform:scale(1.03);
+      transition:.25s var(--ease);
+    }
+    #launchpad.show{
+      display:block;
+      opacity:1;
+      transform:scale(1);
+    }
+    .lpGrid{
+      position:absolute;
+      top:70px; left:50%; transform:translateX(-50%);
+      width:min(980px, 92vw);
+      display:grid;
+      grid-template-columns: repeat(6, minmax(0,1fr));
+      gap:22px;
+      padding:20px;
+    }
+    .appIcon{
+      display:flex;flex-direction:column;align-items:center;gap:8px;
+      cursor:pointer;user-select:none;
+      transition:.15s var(--ease);
+    }
+    .appIcon:hover{transform:translateY(-3px)}
+    .appIcon:active{transform:translateY(-3px) scale(.97)}
+    .iconBox{
+      width:62px;height:62px;border-radius:18px;
+      display:grid;place-items:center;
+      background: rgba(255,255,255,.08);
+      border:1px solid rgba(255,255,255,.12);
+      box-shadow: 0 10px 26px rgba(0,0,0,.22);
+      overflow:hidden;
+    }
+    .iconBox svg{width:44px;height:44px}
+    .iconName{font-size:12px;opacity:.95;text-align:center}
+
+    /* DOCK */
+    #dock{
+      position:absolute;
+      bottom:10px; left:50%; transform:translateX(-50%);
+      height:74px;
+      padding:10px 12px;
+      border-radius:22px;
+      background: rgba(30,30,34,.35);
+      backdrop-filter: blur(20px);
+      border:1px solid rgba(255,255,255,.12);
+      display:flex;
+      gap:10px;
+      align-items:flex-end;
+      z-index:9000;
+    }
+    .dockApp{
+      width:54px;height:54px;border-radius:18px;
+      background: rgba(255,255,255,.08);
+      border:1px solid rgba(255,255,255,.10);
+      display:grid;place-items:center;
+      cursor:pointer;user-select:none;
+      position:relative;
+      overflow:hidden;
+      will-change: transform;
+      transition: transform .07s linear, filter .12s linear;
+    }
+    .dockApp svg{width:44px;height:44px}
+    .dockApp::after{
+      content: attr(data-label);
+      position:absolute;
+      bottom:66px;
+      left:50%;
+      transform:translateX(-50%) translateY(6px);
+      opacity:0;
+      pointer-events:none;
+      font-size:12px;
+      padding:6px 10px;
+      border-radius:12px;
+      background: rgba(25,25,28,.55);
+      border:1px solid rgba(255,255,255,.12);
+      backdrop-filter: blur(16px);
+      transition:.15s var(--ease);
+      white-space:nowrap;
+    }
+    .dockApp:hover::after{opacity:1;transform:translateX(-50%) translateY(0)}
+
+    .dot{
+      position:absolute;
+      bottom:-7px;
+      left:50%;
+      width:6px;height:6px;border-radius:99px;
+      transform:translateX(-50%);
+      background: rgba(255,255,255,.75);
+      display:none;
+    }
+    .dockApp.running .dot{display:block}
+    .bounce{animation:bounce .4s var(--ease);}
+    @keyframes bounce{
+      0%{transform:translateY(0)}
+      45%{transform:translateY(-14px)}
+      100%{transform:translateY(0)}
+    }
+
+    /* WINDOWS */
+    .window{
+      position:absolute;
+      width:860px; height:520px;
+      background: rgba(26,26,30,.55);
+      backdrop-filter: blur(22px);
+      border:1px solid rgba(255,255,255,.12);
+      border-radius:22px;
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      z-index:2000;
+      transform:scale(.96);
+      opacity:0;
+      animation: winIn .18s var(--ease) forwards;
+    }
+    @keyframes winIn{to{transform:scale(1);opacity:1}}
+    .winClosing{animation: winOut .16s var(--ease) forwards;}
+    @keyframes winOut{to{transform:scale(.92);opacity:0}}
+    .titlebar{
+      height:42px;
+      display:flex;align-items:center;justify-content:space-between;
+      padding:0 12px;
+      background: rgba(10,10,12,.30);
+      border-bottom:1px solid rgba(255,255,255,.10);
+      cursor:grab;
+    }
+    .titlebar:active{cursor:grabbing}
+    .traffic{display:flex;gap:8px;align-items:center}
+    .tbtn{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.2);cursor:pointer}
+    .tbtn.close{background:#ff5f57}
+    .tbtn.min{background:#febc2e}
+    .tbtn.max{background:#28c840}
+    .wtitle{font-size:13px;opacity:.95;font-weight:600;display:flex;gap:8px;align-items:center}
+    .wtitle svg{width:18px;height:18px}
+    .wcontent{height:calc(100% - 42px);display:flex;color:#fff}
+
+    /* Finder + Notes + Safari */
+    .sidebar{width:220px;background: rgba(255,255,255,.06);border-right:1px solid rgba(255,255,255,.10);padding:12px}
+    .sideItem{padding:10px;border-radius:12px;font-size:13px;cursor:pointer;opacity:.9}
+    .sideItem:hover{background: rgba(255,255,255,.08)}
+    .fileArea{flex:1;padding:14px;overflow:auto}
+    .grid{display:grid;grid-template-columns: repeat(5,minmax(0,1fr));gap:12px}
+    .file{padding:12px;border-radius:16px;background: rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);cursor:pointer}
+    .file:hover{background: rgba(255,255,255,.10)}
+    .file b{display:block;font-size:13px}
+    .file span{font-size:12px;opacity:.78}
+
+    .notesWrap{display:flex;width:100%}
+    .notesList{width:260px;background:rgba(255,255,255,.06);border-right:1px solid rgba(255,255,255,.10);padding:12px;overflow:auto}
+    .noteItem{padding:10px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);margin-bottom:10px;cursor:pointer}
+    .noteEditor{flex:1;padding:14px}
+    textarea{
+      width:100%;
+      height:100%;
+      resize:none;border:none;outline:none;
+      border-radius:18px;padding:14px;
+      background: rgba(0,0,0,.25);
+      color:#fff;font-size:14px;
+    }
+
+    .toolbar{
+      padding:10px;
+      background: rgba(255,255,255,.06);
+      border-bottom:1px solid rgba(255,255,255,.10);
+      display:flex;
+      gap:10px;
+      align-items:center;
+    }
+    .url{
+      flex:1;
+      padding:10px 12px;
+      border-radius:14px;
+      background: rgba(0,0,0,.25);
+      border:1px solid rgba(255,255,255,.10);
+      color:#fff;
+      outline:none;
+    }
+    iframe{width:100%;height:100%;border:none;background:#0b0b0d}
+  </style>
+</head>
+
+<body>
+  <div id="wallpaper"></div>
+
+  <!-- LOCK SCREEN -->
+  <div id="lockScreen">
+    <div id="lockCard">
+      <div id="lockTime">--:--</div>
+      <div id="lockDate">—</div>
+      <div id="avatar">U</div>
+      <div id="lockName">User</div>
+      <div id="lockHint">Enter password to unlock</div>
+      <input id="pass" type="password" inputmode="numeric" maxlength="6" placeholder="••••••" />
+      <div id="lockMsg"></div>
+    </div>
+  </div>
+
+  <div id="desktop">
+    <!-- MENU BAR -->
+    <div id="menubar">
+      <div class="menu-left">
+        <div class="apple" id="appleBtn"></div>
+        <div class="menubtn" id="launchBtn">Launchpad</div>
+        <div class="menubtn" id="spotBtn">Spotlight</div>
+        <div class="menubtn" id="lockBtn">🔒 Lock</div>
+      </div>
+      <div class="menu-right">
+        <div class="menubtn" id="ccBtn">🎛️</div>
+        <div id="clock">--:--:--</div>
+      </div>
+    </div>
+
+    <!-- SPOTLIGHT -->
+    <div id="spotlight">
+      <input id="spotInput" placeholder="Search apps… (finder, safari, notes, app store...)" />
+      <div id="spotlightResults"></div>
+    </div>
+
+    <!-- ✅ CONTROL CENTER (Real macOS style) -->
+    <div id="controlCenter">
+      <div class="ccTop">
+        <div class="ccProfile">
+          <div class="ccAvatar">U</div>
+          <div class="ccInfo">
+            <b id="ccUserName">User</b>
+            <span>System Settings</span>
+          </div>
+        </div>
+
+        <div class="ccBattery">
+          <b>Battery</b>
+          <span>
+            <i class="ccBatBar"><i class="ccBatFill" id="ccBatFill"></i></i>
+            <span id="ccBatText">82%</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="ccGrid2">
+        <div class="ccCard ccNet">
+          <div class="ccRow">
+            <div class="ccIcon">📶</div>
+            <div class="ccTxt">
+              <b>Wi-Fi</b>
+              <span id="wifiStatus">On</span>
+            </div>
+            <label class="ccSwitch">
+              <input type="checkbox" id="wifiToggle" checked>
+              <span class="ccSlider"></span>
+            </label>
+          </div>
+
+          <div class="ccRow">
+            <div class="ccIcon">🟦</div>
+            <div class="ccTxt">
+              <b>Bluetooth</b>
+              <span id="btStatus">On</span>
+            </div>
+            <label class="ccSwitch">
+              <input type="checkbox" id="btToggle" checked>
+              <span class="ccSlider"></span>
+            </label>
+          </div>
+
+          <div class="ccRow">
+            <div class="ccIcon">🌙</div>
+            <div class="ccTxt">
+              <b>Focus</b>
+              <span id="focusStatus">Off</span>
+            </div>
+            <label class="ccSwitch">
+              <input type="checkbox" id="focusToggle">
+              <span class="ccSlider"></span>
+            </label>
+          </div>
+
+          <div class="ccRow">
+            <div class="ccIcon">📡</div>
+            <div class="ccTxt">
+              <b>AirDrop</b>
+              <span id="airdropStatus">Contacts Only</span>
+            </div>
+            <button class="ccPill" id="airdropBtn">Change</button>
+          </div>
+        </div>
+
+        <div class="ccCard ccNow">
+          <div class="ccNowTop">
+            <b>Now Playing</b>
+            <span id="nowPlaying">Nothing playing</span>
+          </div>
+
+          <div class="ccMediaBtns">
+            <button class="ccMedia" id="prevBtn">⏮</button>
+            <button class="ccMedia" id="playBtn">▶</button>
+            <button class="ccMedia" id="nextBtn">⏭</button>
+          </div>
+
+          <div class="ccMiniRow">
+            <span class="ccMini">🔇 Mute</span>
+            <label class="ccSwitch small">
+              <input type="checkbox" id="muteToggle">
+              <span class="ccSlider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="ccSliders">
+        <div class="ccSlide">
+          <div class="ccSlideTop">
+            <span>☀️ Brightness</span>
+            <b id="brightVal">70%</b>
+          </div>
+          <input type="range" id="brightness" min="0" max="100" value="70">
+        </div>
+
+        <div class="ccSlide">
+          <div class="ccSlideTop">
+            <span>🔊 Sound</span>
+            <b id="volVal">35%</b>
+          </div>
+          <input type="range" id="volume" min="0" max="100" value="35">
+        </div>
+      </div>
+    </div>
+
+    <!-- LAUNCHPAD -->
+    <div id="launchpad">
+      <div class="lpGrid" id="lpGrid"></div>
+    </div>
+
+    <!-- DOCK -->
+    <div id="dock"></div>
+
+    <!-- WINDOWS -->
+    <div id="windows"></div>
+  </div>
+
+  <script>
+    const LOCK_PASSWORD = "170980";
+
+    const lockScreen = document.getElementById("lockScreen");
+    const lockMsg = document.getElementById("lockMsg");
+    const lockCard = document.getElementById("lockCard");
+    const pass = document.getElementById("pass");
+
+    function lockClock(){
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2,"0");
+      const mm = String(now.getMinutes()).padStart(2,"0");
+      document.getElementById("lockTime").textContent = `${hh}:${mm}`;
+      document.getElementById("lockDate").textContent = now.toDateString();
+    }
+    lockClock();
+    setInterval(lockClock,1000);
+
+    function lockNow(){
+      lockScreen.style.display="flex";
+      setTimeout(()=>pass.focus(),70);
+    }
+
+    function unlockAttempt(){
+      const v = (pass.value||"").trim();
+      if(v === LOCK_PASSWORD){
+        lockMsg.textContent="";
+        lockScreen.style.display="none";
+        pass.value="";
+      }else{
+        lockMsg.textContent="Wrong password ❌";
+        lockCard.classList.remove("shake");
+        void lockCard.offsetWidth;
+        lockCard.classList.add("shake");
+        pass.value="";
+        pass.focus();
+      }
+    }
+
+    pass.addEventListener("input",()=>{
+      pass.value = pass.value.replace(/\D/g,"").slice(0,6);
+      if(pass.value.length === 6) unlockAttempt();
+    });
+
+    document.getElementById("lockBtn").onclick = lockNow;
+    document.addEventListener("keydown",(e)=>{
+      if(e.ctrlKey && (e.key==="l" || e.key==="L")){ e.preventDefault(); lockNow(); }
+    });
+
+    function tickClock(){
+      const now=new Date();
+      const hh=String(now.getHours()).padStart(2,"0");
+      const mm=String(now.getMinutes()).padStart(2,"0");
+      const ss=String(now.getSeconds()).padStart(2,"0");
+      document.getElementById("clock").textContent = `${hh}:${mm}:${ss}`;
+    }
+    tickClock();
+    setInterval(tickClock,1000);
+
+    /* Control Center open/close */
+    const cc=document.getElementById("controlCenter");
+    document.getElementById("ccBtn").onclick=()=>cc.classList.toggle("show");
+
+    /* ICONS */
+    const ICONS = {
+      finder: `<svg viewBox="0 0 64 64"><rect x="6" y="10" width="52" height="44" rx="14" fill="#2d7dff"/><rect x="6" y="10" width="26" height="44" rx="14" fill="#73b2ff"/><circle cx="24" cy="30" r="3" fill="#0b0b0d"/><circle cx="40" cy="30" r="3" fill="#0b0b0d"/><path d="M22 42c4 4 16 4 20 0" stroke="#0b0b0d" stroke-width="4" stroke-linecap="round"/></svg>`,
+      safari: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#0a84ff"/><circle cx="32" cy="32" r="22" fill="rgba(255,255,255,.2)"/><path d="M32 32l14-10-10 14z" fill="#fff"/><path d="M32 32l-14 10 10-14z" fill="rgba(0,0,0,.35)"/></svg>`,
+      appstore: `<svg viewBox="0 0 64 64"><rect x="6" y="6" width="52" height="52" rx="16" fill="#1c1c1e"/><path d="M26 42h22" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M20 42l14-24" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M30 42l8-14" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>`,
+      notes: `<svg viewBox="0 0 64 64"><rect x="10" y="6" width="44" height="52" rx="14" fill="#ffd60a"/><rect x="10" y="18" width="44" height="40" rx="14" fill="#fff"/><path d="M20 30h24M20 38h20M20 46h18" stroke="#1c1c1e" stroke-width="3" stroke-linecap="round"/></svg>`,
+      calculator: `<svg viewBox="0 0 64 64"><rect x="10" y="6" width="44" height="52" rx="14" fill="#2c2c2e"/><rect x="18" y="14" width="28" height="10" rx="4" fill="#000"/><g fill="#3a3a3c"><rect x="18" y="28" width="10" height="10" rx="3"/><rect x="30" y="28" width="10" height="10" rx="3"/><rect x="42" y="28" width="10" height="10" rx="3"/><rect x="18" y="40" width="10" height="10" rx="3"/><rect x="30" y="40" width="10" height="10" rx="3"/><rect x="42" y="40" width="10" height="10" rx="3"/></g></svg>`,
+      terminal: `<svg viewBox="0 0 64 64"><rect x="8" y="12" width="48" height="40" rx="14" fill="#111"/><path d="M20 30l8 6-8 6" stroke="#65d1ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 42h14" stroke="#b7ffb7" stroke-width="4" stroke-linecap="round"/></svg>`,
+      settings: `<svg viewBox="0 0 64 64"><rect x="6" y="6" width="52" height="52" rx="16" fill="#8e8e93"/><path d="M32 20a12 12 0 1012 12A12 12 0 0032 20zm0 6a6 6 0 11-6 6 6 6 0 016-6z" fill="#1c1c1e"/></svg>`,
+      launchpad: `<svg viewBox="0 0 64 64"><rect x="6" y="6" width="52" height="52" rx="16" fill="#0a84ff"/><g fill="rgba(255,255,255,.95)"><rect x="16" y="16" width="10" height="10" rx="3"/><rect x="28" y="16" width="10" height="10" rx="3"/><rect x="40" y="16" width="10" height="10" rx="3"/><rect x="16" y="28" width="10" height="10" rx="3"/><rect x="28" y="28" width="10" height="10" rx="3"/><rect x="40" y="28" width="10" height="10" rx="3"/><rect x="16" y="40" width="10" height="10" rx="3"/><rect x="28" y="40" width="10" height="10" rx="3"/><rect x="40" y="40" width="10" height="10" rx="3"/></g></svg>`
+    };
+
+    const APPS = [
+      {id:"finder",name:"Finder",iconKey:"finder",dock:true,about:"File manager"},
+      {id:"safari",name:"Safari",iconKey:"safari",dock:true,about:"Web browser"},
+      {id:"appstore",name:"App Store",iconKey:"appstore",dock:true,about:"Download apps"},
+      {id:"notes",name:"Notes",iconKey:"notes",dock:true,about:"Write notes"},
+      {id:"calculator",name:"Calculator",iconKey:"calculator",dock:true,about:"Quick math"},
+      {id:"terminal",name:"Terminal",iconKey:"terminal",dock:true,about:"Command line"},
+      {id:"settings",name:"System Settings",iconKey:"settings",dock:true,about:"Settings"}
+    ];
+
+    /* LAUNCHPAD */
+    const launchpad = document.getElementById("launchpad");
+    const lpGrid = document.getElementById("lpGrid");
+
+    function toggleLaunchpad(force){
+      const open=(force!==undefined)?force:!launchpad.classList.contains("show");
+      launchpad.classList.toggle("show",open);
+      if(open) launchpad.style.display="block";
+      else setTimeout(()=>launchpad.style.display="none",250);
+    }
+
+    document.getElementById("launchBtn").onclick=()=>toggleLaunchpad();
+    launchpad.addEventListener("click",(e)=>{
+      if(e.target===launchpad) toggleLaunchpad(false);
+    });
+
+    function initLaunchpad(){
+      lpGrid.innerHTML="";
+      APPS.forEach(app=>{
+        const a=document.createElement("div");
+        a.className="appIcon";
+        a.innerHTML=`<div class="iconBox">${ICONS[app.iconKey]}</div><div class="iconName">${app.name}</div>`;
+        a.onclick=(e)=>{
+          e.stopPropagation();
+          openApp(app.id);
+          toggleLaunchpad(false);
+        };
+        lpGrid.appendChild(a);
+      });
+    }
+    initLaunchpad();
+
+    /* SPOTLIGHT */
+    const spot = document.getElementById("spotlight");
+    const spotInput = document.getElementById("spotInput");
+    const spotRes = document.getElementById("spotlightResults");
+
+    function toggleSpotlight(force){
+      const open=(force!==undefined)?force:!spot.classList.contains("show");
+      spot.classList.toggle("show",open);
+      if(open){
+        spotInput.value="";
+        renderSpotlight("");
+        setTimeout(()=>spotInput.focus(),120);
+      }
+    }
+    document.getElementById("spotBtn").onclick=()=>toggleSpotlight();
+
+    function renderSpotlight(q){
+      const query=q.toLowerCase().trim();
+      const list=APPS.filter(a=>a.name.toLowerCase().includes(query)||a.id.includes(query));
+      spotRes.innerHTML=list.map(app=>`
+        <div class="sItem" onclick="openFromSpot('${app.id}')">
+          <div class="sIcon">${ICONS[app.iconKey]}</div>
+          <div class="sMeta"><b>${app.name}</b><span>${app.about}</span></div>
+        </div>
+      `).join("");
+    }
+    function openFromSpot(id){ openApp(id); toggleSpotlight(false); }
+    window.openFromSpot = openFromSpot;
+
+    spotInput.addEventListener("input",(e)=>renderSpotlight(e.target.value));
+
+    document.addEventListener("keydown",(e)=>{
+      if(e.ctrlKey && e.code==="Space"){ e.preventDefault(); toggleSpotlight(); }
+      if(e.key==="Escape"){ toggleSpotlight(false); toggleLaunchpad(false); }
+    });
+
+    /* WINDOWS SYSTEM */
+    const dockEl = document.getElementById("dock");
+    const windows = document.getElementById("windows");
+    const running = new Map();
+    let zTop = 2500;
+
+    function initDock(){
+      dockEl.innerHTML="";
+      APPS.filter(a=>a.dock).forEach(app=>{
+        const d=document.createElement("div");
+        d.className="dockApp";
+        d.setAttribute("data-label",app.name);
+        d.dataset.app=app.id;
+        d.innerHTML=`${ICONS[app.iconKey]}<div class="dot"></div>`;
+
+        d.onclick=()=>{
+          d.classList.remove("bounce"); void d.offsetWidth; d.classList.add("bounce");
+          openApp(app.id);
+        };
+
+        dockEl.appendChild(d);
+      });
+
+      const lp=document.createElement("div");
+      lp.className="dockApp";
+      lp.setAttribute("data-label","Launchpad");
+      lp.innerHTML=`${ICONS.launchpad}<div class="dot"></div>`;
+      lp.onclick=()=>{
+        lp.classList.remove("bounce"); void lp.offsetWidth; lp.classList.add("bounce");
+        toggleLaunchpad();
+      };
+      dockEl.appendChild(lp);
+    }
+    initDock();
+
+    /* Dock magnification */
+    (function dockMagnify(){
+      const icons = ()=>[...dockEl.querySelectorAll(".dockApp")];
+      dockEl.addEventListener("mousemove",(e)=>{
+        const dockRect = dockEl.getBoundingClientRect();
+        const x = e.clientX - dockRect.left;
+
+        icons().forEach(icon=>{
+          const r = icon.getBoundingClientRect();
+          const center = (r.left - dockRect.left) + r.width/2;
+          const dist = Math.abs(x - center);
+
+          const range = 140;
+          let scale = 1;
+          if(dist < range){
+            scale = 1 + (1 - dist/range) * 0.9;
+          }
+
+          icon.style.transform = `translateY(${-(scale-1)*18}px) scale(${scale})`;
+          icon.style.filter = `drop-shadow(0 ${8*scale}px ${18*scale}px rgba(0,0,0,.22))`;
+          icon.style.zIndex = Math.round(scale*100);
+        });
+      });
+
+      dockEl.addEventListener("mouseleave",()=>{
+        icons().forEach(icon=>{
+          icon.style.transform = "none";
+          icon.style.filter = "none";
+          icon.style.zIndex = "";
+        });
+      });
+    })();
+
+    function renderApp(id){
+      if(id==="finder"){
+        return `
+          <div class="sidebar">
+            <div class="sideItem">Desktop</div>
+            <div class="sideItem">Documents</div>
+            <div class="sideItem">Downloads</div>
+          </div>
+          <div class="fileArea">
+            <b>Finder</b>
+            <div class="grid" style="margin-top:12px">
+              <div class="file"><b>Projects</b><span>Folder</span></div>
+              <div class="file"><b>School Notes.txt</b><span>File</span></div>
+              <div class="file"><b>Images</b><span>Folder</span></div>
+              <div class="file"><b>Music</b><span>Folder</span></div>
+              <div class="file"><b>Videos</b><span>Folder</span></div>
+            </div>
+          </div>
+        `;
+      }
+
+      if(id==="notes"){
+        return `
+          <div class="notesWrap">
+            <div class="notesList">
+              <div class="noteItem"><b>Welcome</b><br><span>Notes demo</span></div>
+              <div class="noteItem"><b>Todo</b><br><span>Study</span></div>
+            </div>
+            <div class="noteEditor">
+              <textarea placeholder="Write your notes..."></textarea>
+            </div>
+          </div>
+        `;
+      }
+
+      if(id==="safari"){
+        return `
+          <div style="width:100%;display:flex;flex-direction:column">
+            <div class="toolbar">
+              <input class="url" id="safariUrl" placeholder="Search or enter website" />
+              <div class="menubtn" onclick="safariGo()">Go</div>
+            </div>
+            <div style="flex:1">
+              <iframe id="safariFrame" src="https://example.com"></iframe>
+            </div>
+          </div>
+        `;
+      }
+
+      if(id==="appstore"){
+        return `
+          <div class="fileArea">
+            <b style="font-size:16px">App Store</b>
+            <div style="opacity:.75;margin-top:8px">Demo UI ✅</div>
+            <div class="grid" style="margin-top:12px">
+              <div class="file"><b>Chat App</b><span>GET</span></div>
+              <div class="file"><b>Music Player</b><span>GET</span></div>
+              <div class="file"><b>Video Editor</b><span>GET</span></div>
+              <div class="file"><b>Games</b><span>GET</span></div>
+              <div class="file"><b>Tools</b><span>GET</span></div>
+            </div>
+          </div>
+        `;
+      }
+
+      if(id==="calculator"){
+        return `
+          <div class="fileArea">
+            <b style="font-size:16px">Calculator</b>
+            <div style="opacity:.75;margin-top:8px">Demo ✅</div>
+          </div>
+        `;
+      }
+
+      if(id==="terminal"){
+        return `
+          <div class="fileArea">
+            <b style="font-size:16px">Terminal</b>
+            <pre style="margin-top:12px;background:rgba(0,0,0,.25);padding:14px;border-radius:18px;border:1px solid rgba(255,255,255,.1);height:360px;overflow:auto;">Last login: demo
+
+$ help
+Commands:
+- open finder
+- open safari
+- open notes
+- lock
+            </pre>
+          </div>
+        `;
+      }
+
+      if(id==="settings"){
+        return `
+          <div class="fileArea">
+            <b style="font-size:16px">System Settings</b>
+            <div style="opacity:.75;margin-top:8px">Demo settings ✅</div>
+          </div>
+        `;
+      }
+
+      return `<div class="fileArea"><b>${id}</b></div>`;
+    }
+
+    window.safariGo = ()=>{
+      const input=document.getElementById("safariUrl");
+      const frame=document.getElementById("safariFrame");
+      if(!input||!frame) return;
+      let url=input.value.trim();
+      if(!url) return;
+      if(!url.startsWith("http")) url="https://www.google.com/search?q="+encodeURIComponent(url);
+      frame.src=url;
+    };
+
+    function openApp(appId){
+      if(running.has(appId)){ focusWin(running.get(appId)); return; }
+      const app=APPS.find(a=>a.id===appId);
+      if(!app) return;
+
+      const w=document.createElement("div");
+      w.className="window";
+      w.style.left=(80+Math.random()*240)+"px";
+      w.style.top=(80+Math.random()*140)+"px";
+      w.style.zIndex=(++zTop);
+
+      w.innerHTML=`
+        <div class="titlebar">
+          <div class="traffic">
+            <div class="tbtn close" title="Close"></div>
+            <div class="tbtn min" title="Minimize"></div>
+            <div class="tbtn max" title="Maximize"></div>
+          </div>
+          <div class="wtitle">${ICONS[app.iconKey]} ${app.name}</div>
+          <div style="width:84px;"></div>
+        </div>
+        <div class="wcontent">${renderApp(appId)}</div>
+      `;
+
+      windows.appendChild(w);
+      running.set(appId,w);
+
+      const dockIcon=document.querySelector(`.dockApp[data-app="${appId}"]`);
+      if(dockIcon) dockIcon.classList.add("running");
+
+      const btnClose=w.querySelector(".tbtn.close");
+      const btnMin=w.querySelector(".tbtn.min");
+      const btnMax=w.querySelector(".tbtn.max");
+
+      btnClose.onclick=()=>closeApp(appId);
+      btnMin.onclick=()=>{ w.style.display="none"; };
+      btnMax.onclick=()=>toggleMax(w);
+
+      w.addEventListener("mousedown",()=>focusWin(w));
+      dragWindow(w);
+    }
+
+    function focusWin(w){
+      w.style.zIndex=(++zTop);
+      w.style.display="block";
+    }
+
+    function closeApp(appId){
+      const w=running.get(appId);
+      if(!w) return;
+      w.classList.add("winClosing");
+      setTimeout(()=>w.remove(),160);
+      running.delete(appId);
+
+      const dockIcon=document.querySelector(`.dockApp[data-app="${appId}"]`);
+      if(dockIcon) dockIcon.classList.remove("running");
+    }
+
+    function toggleMax(w){
+      if(!w.dataset.max){
+        w.dataset.prev=JSON.stringify({left:w.style.left,top:w.style.top,width:w.style.width,height:w.style.height});
+        w.dataset.max="1";
+        w.style.left="10px";
+        w.style.top="38px";
+        w.style.width="calc(100% - 20px)";
+        w.style.height="calc(100% - 120px)";
+      }else{
+        const prev=JSON.parse(w.dataset.prev||"{}");
+        w.style.left=prev.left||"120px";
+        w.style.top=prev.top||"90px";
+        w.style.width=prev.width||"860px";
+        w.style.height=prev.height||"520px";
+        delete w.dataset.max;
+      }
+    }
+
+    function dragWindow(w){
+      const bar=w.querySelector(".titlebar");
+      let isDrag=false,startX=0,startY=0,startL=0,startT=0;
+
+      bar.addEventListener("mousedown",(e)=>{
+        isDrag=true;
+        focusWin(w);
+        startX=e.clientX;
+        startY=e.clientY;
+        startL=parseInt(w.style.left);
+        startT=parseInt(w.style.top);
+      });
+
+      document.addEventListener("mousemove",(e)=>{
+        if(!isDrag) return;
+        if(w.dataset.max) return;
+
+        const dx=e.clientX-startX;
+        const dy=e.clientY-startY;
+        w.style.left=(startL+dx)+"px";
+        w.style.top=(startT+dy)+"px";
+      });
+
+      document.addEventListener("mouseup",()=>isDrag=false);
+    }
+
+    /* ✅ Control Center Logic */
+    (function(){
+      const ccUserName = document.getElementById("ccUserName");
+      const lockName = document.getElementById("lockName");
+      if(ccUserName && lockName) ccUserName.textContent = lockName.textContent;
+
+      const batText = document.getElementById("ccBatText");
+      const batFill = document.getElementById("ccBatFill");
+      let battery = 82;
+
+      function setBattery(v){
+        battery = Math.max(1, Math.min(100, v));
+        if(batText) batText.textContent = battery + "%";
+        if(batFill) batFill.style.width = battery + "%";
+        if(batFill){
+          if(battery < 20) batFill.style.background = "rgba(255,69,58,.9)";
+          else batFill.style.background = "rgba(90,255,160,.9)";
+        }
+      }
+      setBattery(battery);
+
+      const wifiToggle = document.getElementById("wifiToggle");
+      const btToggle = document.getElementById("btToggle");
+      const focusToggle = document.getElementById("focusToggle");
+
+      const wifiStatus = document.getElementById("wifiStatus");
+      const btStatus = document.getElementById("btStatus");
+      const focusStatus = document.getElementById("focusStatus");
+
+      function sync(){
+        if(wifiStatus) wifiStatus.textContent = wifiToggle?.checked ? "On" : "Off";
+        if(btStatus) btStatus.textContent = btToggle?.checked ? "On" : "Off";
+        if(focusStatus) focusStatus.textContent = focusToggle?.checked ? "On" : "Off";
+      }
+      wifiToggle?.addEventListener("change", sync);
+      btToggle?.addEventListener("change", sync);
+      focusToggle?.addEventListener("change", sync);
+      sync();
+
+      const airdropBtn = document.getElementById("airdropBtn");
+      const airdropStatus = document.getElementById("airdropStatus");
+      const modes = ["Contacts Only","Everyone","Receiving Off"];
+      let modeIndex = 0;
+
+      airdropBtn?.addEventListener("click",()=>{
+        modeIndex = (modeIndex + 1) % modes.length;
+        if(airdropStatus) airdropStatus.textContent = modes[modeIndex];
+      });
+
+      const brightness = document.getElementById("brightness");
+      const brightVal = document.getElementById("brightVal");
+      const wallpaper = document.getElementById("wallpaper");
+
+      brightness?.addEventListener("input",()=>{
+        const v = Number(brightness.value || 70);
+        if(brightVal) brightVal.textContent = v + "%";
+        if(wallpaper) wallpaper.style.filter = `saturate(1.15) contrast(1.1) brightness(${0.6 + v/160})`;
+      });
+
+      const volume = document.getElementById("volume");
+      const volVal = document.getElementById("volVal");
+      volume?.addEventListener("input",()=>{
+        const v = Number(volume.value || 35);
+        if(volVal) volVal.textContent = v + "%";
+      });
+
+      const nowPlaying = document.getElementById("nowPlaying");
+      const playBtn = document.getElementById("playBtn");
+      let playing=false;
+
+      playBtn?.addEventListener("click",()=>{
+        playing=!playing;
+        playBtn.textContent = playing ? "⏸" : "▶";
+        if(nowPlaying) nowPlaying.textContent = playing ? "Demo Track — Playing" : "Nothing playing";
+      });
+    })();
+
+    /* Boot */
+    lockNow();
+  </script>
+</body>
+</html> 
